@@ -22,6 +22,24 @@ export function useCamera() {
     }
   }, []);
 
+  const syncVideoStream = useCallback(async () => {
+    const video = videoRef.current;
+    const stream = streamRef.current;
+    if (!video || !stream) return;
+
+    if (video.srcObject !== stream) {
+      video.srcObject = stream;
+    }
+
+    if (video.paused || video.readyState < 2) {
+      try {
+        await video.play();
+      } catch {
+        // Abaikan jika browser menunda play sebelum interaksi
+      }
+    }
+  }, []);
+
   const startCamera = useCallback(
     async (requestedFacing = facingMode) => {
       if (typeof window === "undefined" || !navigator?.mediaDevices?.getUserMedia) {
@@ -48,14 +66,12 @@ export function useCamera() {
 
         const stream = await navigator.mediaDevices.getUserMedia(constraints);
         streamRef.current = stream;
-
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
-        }
-
         setFacingMode(requestedFacing);
         setStatus("ready");
+
+        requestAnimationFrame(() => {
+          syncVideoStream();
+        });
       } catch (err) {
         setStatus("error");
         if (err?.name === "NotAllowedError" || err?.name === "PermissionDeniedError") {
@@ -71,7 +87,7 @@ export function useCamera() {
         }
       }
     },
-    [facingMode, stopStream]
+    [facingMode, stopStream, syncVideoStream]
   );
 
   const switchCamera = useCallback(() => {
@@ -115,5 +131,6 @@ export function useCamera() {
     stopStream,
     switchCamera,
     captureFrameDataUrl,
+    syncVideoStream,
   };
 }

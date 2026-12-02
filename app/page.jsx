@@ -74,10 +74,10 @@ export default function WeddingPhotoBoothPage() {
               onCreatePhoto={goToTemplates}
               onExploreTemplates={handleExploreTemplates}
             />
-            <FeaturesSection />
-            <HowItWorks />
+            {/* <FeaturesSection /> */}
+            {/* <HowItWorks /> */}
             <TemplateShowcase onChooseCombination={handleChooseFromShowcase} />
-            <PrivacySection />
+            {/* <PrivacySection /> */}
           </>
         )}
 

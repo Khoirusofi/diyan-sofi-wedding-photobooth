@@ -15,6 +15,7 @@ import { useCountdown } from "@/hooks/useCountdown";
 import { WEDDING_BRANDING } from "@/lib/weddingConfig";
 
 const COUNTDOWN_OPTIONS = [0, 3, 5, 10];
+const SHUTTER_WORDS = ["Kudaaaaaaa", "Cissssssss", "Gaya bebassss"];
 
 export default function CameraStudio({
   requiredCount,
@@ -30,9 +31,11 @@ export default function CameraStudio({
     startCamera,
     switchCamera,
     captureFrameDataUrl,
+    syncVideoStream,
   } = useCamera();
 
-  const [timerSeconds, setTimerSeconds] = useState(3);
+  const [timerSeconds, setTimerSeconds] = useState(0);
+  const [shutterWord, setShutterWord] = useState(SHUTTER_WORDS[0]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [flashActive, setFlashActive] = useState(false);
   const [reviewingShot, setReviewingShot] = useState(false);
@@ -59,11 +62,20 @@ export default function CameraStudio({
     }
   }, [activeIndex, requiredCount]);
 
+  useEffect(() => {
+    if (status === "ready" && !reviewingShot) {
+      syncVideoStream();
+    }
+  }, [status, reviewingShot, activeIndex, syncVideoStream]);
+
   const triggerCapture = () => {
     if (status !== "ready" || isRunning) return;
     if (timerSeconds === 0) {
       handleCaptureNow();
     } else {
+      const randomWord =
+        SHUTTER_WORDS[Math.floor(Math.random() * SHUTTER_WORDS.length)];
+      setShutterWord(randomWord);
       startCountdown(timerSeconds);
     }
   };
@@ -102,6 +114,7 @@ export default function CameraStudio({
 
   const capturedCount = photos.slice(0, requiredCount).filter(Boolean).length;
   const currentPhoto = photos[activeIndex];
+  const isShowingReviewPhoto = reviewingShot && Boolean(currentPhoto);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
@@ -184,21 +197,21 @@ export default function CameraStudio({
       )}
 
       <div className="relative mx-auto aspect-[3/4] max-w-md overflow-hidden rounded-2xl border border-[#E8DED0] bg-[#34302D]">
-        {reviewingShot && currentPhoto ? (
+        <video
+          ref={videoRef}
+          playsInline
+          muted
+          autoPlay
+          className={`h-full w-full object-cover ${
+            facingMode === "user" ? "-scale-x-100" : ""
+          } ${isShowingReviewPhoto ? "invisible pointer-events-none" : "visible"}`}
+        />
+
+        {isShowingReviewPhoto && (
           <img
             src={currentPhoto}
             alt={`Captured photo ${activeIndex + 1}`}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <video
-            ref={videoRef}
-            playsInline
-            muted
-            autoPlay
-            className={`h-full w-full object-cover ${
-              facingMode === "user" ? "-scale-x-100" : ""
-            }`}
+            className="absolute inset-0 h-full w-full object-cover"
           />
         )}
 
@@ -209,10 +222,16 @@ export default function CameraStudio({
         )}
 
         {isRunning && secondsLeft !== null && (
-          <div className="absolute inset-0 flex items-center justify-center bg-[#34302D]/45">
-            <span className="font-serif-display text-7xl font-semibold text-[#F7F3ED]">
-              {secondsLeft > 0 ? secondsLeft : ""}
-            </span>
+          <div className="absolute inset-0 flex items-center justify-center bg-[#34302D]/45 px-4 text-center">
+            {secondsLeft > 0 ? (
+              <span className="font-serif-display text-7xl font-semibold text-[#F7F3ED]">
+                {secondsLeft}
+              </span>
+            ) : (
+              <span className="font-serif-display text-5xl font-semibold italic text-[#F7F3ED] sm:text-6xl">
+                {shutterWord}
+              </span>
+            )}
           </div>
         )}
 
@@ -222,7 +241,7 @@ export default function CameraStudio({
       </div>
 
       <div className="mx-auto mt-5 max-w-md space-y-4">
-        {reviewingShot && currentPhoto ? (
+        {isShowingReviewPhoto ? (
           <div className="flex items-center justify-center gap-3">
             <button
               type="button"
