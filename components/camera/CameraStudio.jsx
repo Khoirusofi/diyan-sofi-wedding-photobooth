@@ -99,14 +99,35 @@ export default function CameraStudio({
 
   const handleFileFallback = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
+
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === "string") {
-        const next = [...photos];
-        next[activeIndex] = reader.result;
-        onUpdatePhotos(next);
-        setReviewingShot(true);
+      if (typeof reader.result !== "string") return;
+
+      const next = [...photos];
+      next[activeIndex] = reader.result;
+      onUpdatePhotos(next);
+
+      const nextEmptyIndex = next
+        .slice(0, requiredCount)
+        .findIndex((item, idx) => idx > activeIndex && !item);
+
+      if (nextEmptyIndex !== -1) {
+        setActiveIndex(nextEmptyIndex);
+        setReviewingShot(false);
+      } else {
+        const firstEmptyOverall = next
+          .slice(0, requiredCount)
+          .findIndex((item) => !item);
+
+        if (firstEmptyOverall !== -1) {
+          setActiveIndex(firstEmptyOverall);
+          setReviewingShot(false);
+        } else {
+          onProceedToEditor();
+        }
       }
     };
     reader.readAsDataURL(file);

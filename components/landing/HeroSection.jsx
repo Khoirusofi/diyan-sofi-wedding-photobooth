@@ -33,7 +33,7 @@ export default function HeroSection({ onCreatePhoto, onExploreTemplates }) {
         </p>
 
         <div className="mt-9 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
-          <button
+          {/* <button
             type="button"
             onClick={onCreatePhoto}
             className="w-full rounded-full bg-[#34302D] px-8 py-3.5 text-sm font-medium text-[#F7F3ED] shadow-sm transition hover:bg-[#756453] sm:w-auto"
@@ -47,7 +47,7 @@ export default function HeroSection({ onCreatePhoto, onExploreTemplates }) {
             className="w-full rounded-full border border-[#B59A70] bg-[#F1EADF] px-8 py-3.5 text-sm font-medium text-[#34302D] transition hover:bg-[#E8DED0] sm:w-auto"
           >
             Explore Templates
-          </button>
+          </button> */}
         </div>
       </div>
     </section>

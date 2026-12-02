@@ -26,7 +26,7 @@ export default function Header({ onGoHome, onStartBooth }) {
           <span className="font-medium text-[#34302D]">{WEDDING_BRANDING.hashtag}</span>
         </div>
 
-        <button
+        {/* <button
           type="button"
           onClick={onStartBooth}
           className="inline-flex items-center gap-2 rounded-full bg-[#34302D] px-4 py-2 text-xs font-medium text-[#F7F3ED] transition hover:bg-[#756453]"
@@ -34,7 +34,7 @@ export default function Header({ onGoHome, onStartBooth }) {
           <Camera className="h-3.5 w-3.5 text-[#B59A70]" />
           <span>Create Your Photo</span>
           <Sparkles className="hidden h-3 w-3 text-[#B59A70] sm:inline" />
-        </button>
+        </button> */}
       </div>
     </header>
   );
