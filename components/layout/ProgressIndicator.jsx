@@ -4,7 +4,6 @@ const STEPS = [
   { id: "templates", label: "Layout & Style" },
   { id: "camera", label: "Camera" },
   { id: "editor", label: "Edit" },
-  { id: "complete", label: "Download" },
 ];
 
 export default function ProgressIndicator({ currentStage, onSelectStage }) {

@@ -41,7 +41,7 @@ export default function TemplateSelector({
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
       <div className="mb-8 text-center">
         <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#756453]">
-          Step 02 & Step 03
+          Step 1
         </p>
         <h1 className="font-editorial mt-2 text-3xl text-[#34302D] sm:text-4xl">
           Choose Layout & Wedding Design

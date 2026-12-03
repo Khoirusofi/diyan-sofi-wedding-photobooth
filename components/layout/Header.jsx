@@ -3,14 +3,18 @@
 import { Camera, Sparkles } from "lucide-react";
 import { WEDDING_BRANDING } from "@/lib/weddingConfig";
 
-export default function Header({ onGoHome, onStartBooth }) {
+export default function Header({ onGoHome, onStartBooth, isEditing = false }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-[#E8DED0] bg-[#F7F3ED]/95 backdrop-blur-sm">
+    <header
+      className={`border-b border-[#E8DED0] bg-[#F7F3ED]/95 backdrop-blur-sm ${
+        isEditing ? "relative z-0" : "relative z-20"
+      }`}
+    >
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
         <button
           type="button"
           onClick={onGoHome}
-          className="text-left group focus:outline-none"
+          className="group text-left focus:outline-none"
         >
           <span className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-[#756453]">
             {WEDDING_BRANDING.mainHeading}

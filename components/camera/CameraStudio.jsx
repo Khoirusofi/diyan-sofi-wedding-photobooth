@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Camera,
   SwitchCamera,
@@ -29,11 +29,15 @@ export default function CameraStudio({
     status,
     errorMessage,
     startCamera,
+    stopStream,
     switchCamera,
     captureFrameDataUrl,
     syncVideoStream,
   } = useCamera();
 
+  const galleryInputRef = useRef(null);
+
+  const [sourceMode, setSourceMode] = useState(null);
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [shutterWord, setShutterWord] = useState(SHUTTER_WORDS[0]);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -63,10 +67,24 @@ export default function CameraStudio({
   }, [activeIndex, requiredCount]);
 
   useEffect(() => {
-    if (status === "ready" && !reviewingShot) {
+    if (sourceMode === "camera" && status === "ready" && !reviewingShot) {
       syncVideoStream();
     }
-  }, [status, reviewingShot, activeIndex, syncVideoStream]);
+  }, [sourceMode, status, reviewingShot, activeIndex, syncVideoStream]);
+
+  const handleSelectCameraMode = () => {
+    cancelCountdown();
+    setSourceMode("camera");
+    startCamera("user");
+  };
+
+  const handleSelectUploadMode = () => {
+    cancelCountdown();
+    stopStream();
+    setSourceMode("upload");
+    setReviewingShot(false);
+    galleryInputRef.current?.click();
+  };
 
   const triggerCapture = () => {
     if (status !== "ready" || isRunning) return;
@@ -139,244 +157,345 @@ export default function CameraStudio({
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+      <input
+        ref={galleryInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleFileFallback}
+        className="hidden"
+      />
+
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#756453]">
-            Step 04 & Step 05 · Photo {activeIndex + 1} of {requiredCount}
+            Step 2
+            {/* Step 2 · Photo {activeIndex + 1} of {requiredCount} */}
           </p>
           <h1 className="font-editorial mt-1 text-2xl text-[#34302D] sm:text-3xl">
             Capture Your Wedding Moments
           </h1>
         </div>
 
-        <span className="rounded-full bg-[#E8DED0] px-3.5 py-1 text-xs font-medium text-[#34302D]">
-          {capturedCount} / {requiredCount} Captured
-        </span>
+        <div className="flex items-center gap-2">
+          {sourceMode !== null && (
+            <button
+              type="button"
+              onClick={() => {
+                cancelCountdown();
+                stopStream();
+                setReviewingShot(false);
+                setSourceMode(null);
+              }}
+              className="rounded-full border border-[#34302D] bg-[#F7F3ED] px-3.5 py-1 text-xs font-medium text-[#34302D] hover:bg-[#E8DED0]"
+            >
+              Change Option
+            </button>
+          )}
+          <span className="rounded-full bg-[#E8DED0] px-3.5 py-1 text-xs font-medium text-[#34302D]">
+            {capturedCount} / {requiredCount} Captured
+          </span>
+        </div>
       </div>
 
-      {status === "idle" && (
-        <div className="mb-6 rounded-2xl border border-[#E8DED0] bg-[#F1EADF] p-6 text-center">
-          <p className="text-sm leading-relaxed text-[#756453]">
+      {sourceMode === null && (
+        <div className="rounded-2xl border border-[#E8DED0] bg-[#F1EADF] p-6">
+          <p className="mx-auto max-w-2xl text-center text-sm leading-relaxed text-[#756453]">
             {WEDDING_BRANDING.privacyNotice}
           </p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+          {/* <p className="mt-2 text-center text-xs font-medium text-[#34302D]">
+            Choose how to add Photo {activeIndex + 1}:
+          </p> */}
+
+          <div className="mx-auto mt-5 grid max-w-xl gap-4 sm:grid-cols-2">
             <button
               type="button"
-              onClick={() => startCamera("user")}
-              className="inline-flex items-center gap-2 rounded-full bg-[#34302D] px-6 py-3 text-sm font-medium text-[#F7F3ED] transition hover:bg-[#756453]"
+              onClick={handleSelectCameraMode}
+              className="flex flex-col items-start rounded-xl border border-[#E8DED0] bg-[#FAF8F5] p-5 text-left transition hover:border-[#B59A70] hover:bg-[#F7F3ED]"
             >
-              <Camera className="h-4 w-4 text-[#B59A70]" />
-              <span>Enable Camera</span>
+              <Camera className="mb-2.5 h-5 w-5 text-[#34302D]" />
+              <span className="font-medium text-sm text-[#34302D]">
+                Use Camera
+              </span>
+              <span className="mt-1 text-xs leading-relaxed text-[#756453]">
+                Open the camera and take a photo directly.
+              </span>
             </button>
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#B59A70] bg-[#F7F3ED] px-5 py-3 text-sm font-medium text-[#34302D] hover:bg-[#E8DED0]">
-              <Upload className="h-4 w-4" />
-              <span>Choose Photo File</span>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleFileFallback}
-                className="hidden"
+
+            <button
+              type="button"
+              onClick={handleSelectUploadMode}
+              className="flex flex-col items-start rounded-xl border border-[#E8DED0] bg-[#FAF8F5] p-5 text-left transition hover:border-[#B59A70] hover:bg-[#F7F3ED]"
+            >
+              <Upload className="mb-2.5 h-5 w-5 text-[#34302D]" />
+              <span className="font-medium text-sm text-[#34302D]">
+                Upload from Gallery
+              </span>
+              <span className="mt-1 text-xs leading-relaxed text-[#756453]">
+                Pick an existing photo from your device.
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {sourceMode === "upload" && (
+        <div className="mx-auto max-w-md space-y-4">
+          <div className="relative aspect-[3/4] overflow-hidden rounded-2xl border border-[#E8DED0] bg-[#F1EADF]">
+            {currentPhoto ? (
+              <img
+                src={currentPhoto}
+                alt={`Uploaded photo ${activeIndex + 1}`}
+                className="h-full w-full object-cover"
               />
-            </label>
-          </div>
-        </div>
-      )}
-
-      {status === "error" && (
-        <div className="mb-6 rounded-2xl border border-[#B59A70] bg-[#F1EADF] p-6">
-          <div className="flex items-start gap-3">
-            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#756453]" />
-            <div>
-              <h2 className="font-medium text-sm text-[#34302D]">
-                Camera Unavailable
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-[#756453]">
-                {errorMessage}
-              </p>
-              <div className="mt-4 flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={() => startCamera(facingMode)}
-                  className="rounded-full bg-[#34302D] px-4 py-2 text-xs font-medium text-[#F7F3ED]"
-                >
-                  Retry Camera
-                </button>
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#34302D] px-4 py-2 text-xs font-medium text-[#34302D]">
-                  <Upload className="h-3.5 w-3.5" />
-                  <span>Upload Photo Instead</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleFileFallback}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="relative mx-auto aspect-[3/4] max-w-md overflow-hidden rounded-2xl border border-[#E8DED0] bg-[#34302D]">
-        <video
-          ref={videoRef}
-          playsInline
-          muted
-          autoPlay
-          className={`h-full w-full object-cover ${
-            facingMode === "user" ? "-scale-x-100" : ""
-          } ${isShowingReviewPhoto ? "invisible pointer-events-none" : "visible"}`}
-        />
-
-        {isShowingReviewPhoto && (
-          <img
-            src={currentPhoto}
-            alt={`Captured photo ${activeIndex + 1}`}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        )}
-
-        {status === "loading" && (
-          <div className="absolute inset-0 flex items-center justify-center bg-[#34302D]/80 text-xs font-medium text-[#F7F3ED]">
-            Starting camera…
-          </div>
-        )}
-
-        {isRunning && secondsLeft !== null && (
-          <div className="absolute inset-0 flex items-center justify-center bg-[#34302D]/45 px-4 text-center">
-            {secondsLeft > 0 ? (
-              <span className="font-serif-display text-7xl font-semibold text-[#F7F3ED]">
-                {secondsLeft}
-              </span>
             ) : (
-              <span className="font-serif-display text-5xl font-semibold italic text-[#F7F3ED] sm:text-6xl">
-                {shutterWord}
-              </span>
+              <div className="flex h-full flex-col items-center justify-center p-6 text-center">
+                <Upload className="mb-2 h-7 w-7 text-[#756453]" />
+                <p className="text-xs font-medium text-[#34302D]">
+                  No photo selected for slot #{activeIndex + 1} yet.
+                </p>
+              </div>
             )}
           </div>
-        )}
 
-        {flashActive && (
-          <div className="pointer-events-none absolute inset-0 bg-[#F7F3ED] animate-shutter-flash" />
-        )}
-      </div>
-
-      <div className="mx-auto mt-5 max-w-md space-y-4">
-        {isShowingReviewPhoto ? (
-          <div className="flex items-center justify-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
-              onClick={handleRetake}
-              className="inline-flex items-center gap-2 rounded-full border border-[#34302D] bg-[#F7F3ED] px-5 py-3 text-xs font-medium text-[#34302D] hover:bg-[#E8DED0]"
+              onClick={() => galleryInputRef.current?.click()}
+              className="inline-flex items-center gap-2 rounded-full bg-[#34302D] px-5 py-2.5 text-xs font-medium text-[#F7F3ED] hover:bg-[#756453]"
             >
-              <RotateCcw className="h-4 w-4" />
-              <span>Retake Photo {activeIndex + 1}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleNextStep}
-              className="inline-flex items-center gap-2 rounded-full bg-[#34302D] px-6 py-3 text-xs font-medium text-[#F7F3ED] hover:bg-[#756453]"
-            >
+              <Upload className="h-3.5 w-3.5 text-[#B59A70]" />
               <span>
-                {activeIndex + 1 < requiredCount ? "Next Photo" : "Edit Composition"}
+                {currentPhoto
+                  ? `Replace Photo ${activeIndex + 1}`
+                  : `Choose Photo ${activeIndex + 1}`}
               </span>
-              <ArrowRight className="h-4 w-4" />
             </button>
+
+            {currentPhoto && (
+              <button
+                type="button"
+                onClick={handleNextStep}
+                className="inline-flex items-center gap-2 rounded-full border border-[#34302D] bg-[#F7F3ED] px-5 py-2.5 text-xs font-medium text-[#34302D] hover:bg-[#E8DED0]"
+              >
+                <span>
+                  {activeIndex + 1 < requiredCount
+                    ? "Next Photo"
+                    : "Edit Composition"}
+                </span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
-        ) : (
-          <>
-            <div className="flex items-center justify-center gap-2">
-              <Timer className="h-4 w-4 text-[#756453]" />
-              <span className="text-xs text-[#756453]">Timer:</span>
-              {COUNTDOWN_OPTIONS.map((sec) => (
+        </div>
+      )}
+
+      {sourceMode === "camera" && (
+        <>
+          {status === "error" && (
+            <div className="mb-6 rounded-2xl border border-[#B59A70] bg-[#F1EADF] p-6">
+              <div className="flex items-start gap-3">
+                <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#756453]" />
+                <div>
+                  <h2 className="text-sm font-medium text-[#34302D]">
+                    Camera Unavailable
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-[#756453]">
+                    {errorMessage}
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      onClick={() => startCamera(facingMode)}
+                      className="rounded-full bg-[#34302D] px-4 py-2 text-xs font-medium text-[#F7F3ED]"
+                    >
+                      Retry Camera
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSelectUploadMode}
+                      className="inline-flex items-center gap-2 rounded-full border border-[#34302D] px-4 py-2 text-xs font-medium text-[#34302D]"
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>Upload Photo Instead</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="relative mx-auto aspect-[3/4] max-w-md overflow-hidden rounded-2xl border border-[#E8DED0] bg-[#34302D]">
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              autoPlay
+              className={`h-full w-full object-cover ${
+                facingMode === "user" ? "-scale-x-100" : ""
+              } ${
+                isShowingReviewPhoto ? "invisible pointer-events-none" : "visible"
+              }`}
+            />
+
+            {isShowingReviewPhoto && (
+              <img
+                src={currentPhoto}
+                alt={`Captured photo ${activeIndex + 1}`}
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+            )}
+
+            {status === "loading" && (
+              <div className="absolute inset-0 flex items-center justify-center bg-[#34302D]/80 text-xs font-medium text-[#F7F3ED]">
+                Starting camera…
+              </div>
+            )}
+
+            {isRunning && secondsLeft !== null && (
+              <div className="absolute inset-0 flex items-center justify-center bg-[#34302D]/45 px-4 text-center">
+                {secondsLeft > 0 ? (
+                  <span className="font-serif-display text-7xl font-semibold text-[#F7F3ED]">
+                    {secondsLeft}
+                  </span>
+                ) : (
+                  <span className="font-serif-display text-5xl font-semibold italic text-[#F7F3ED] sm:text-6xl">
+                    {shutterWord}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {flashActive && (
+              <div className="pointer-events-none absolute inset-0 bg-[#F7F3ED] animate-shutter-flash" />
+            )}
+          </div>
+
+          <div className="mx-auto mt-5 max-w-md space-y-4">
+            {isShowingReviewPhoto ? (
+              <div className="flex items-center justify-center gap-3">
                 <button
-                  key={sec}
                   type="button"
-                  onClick={() => setTimerSeconds(sec)}
-                  className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                    timerSeconds === sec
-                      ? "bg-[#34302D] text-[#F7F3ED]"
-                      : "bg-[#E8DED0] text-[#34302D] hover:bg-[#B9AA98]/40"
+                  onClick={handleRetake}
+                  className="inline-flex items-center gap-2 rounded-full border border-[#34302D] bg-[#F7F3ED] px-5 py-3 text-xs font-medium text-[#34302D] hover:bg-[#E8DED0]"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  <span>Retake Photo {activeIndex + 1}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNextStep}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#34302D] px-6 py-3 text-xs font-medium text-[#F7F3ED] hover:bg-[#756453]"
+                >
+                  <span>
+                    {activeIndex + 1 < requiredCount
+                      ? "Next Photo"
+                      : "Edit Composition"}
+                  </span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center justify-center gap-2">
+                  <Timer className="h-4 w-4 text-[#756453]" />
+                  <span className="text-xs text-[#756453]">Timer:</span>
+                  {COUNTDOWN_OPTIONS.map((sec) => (
+                    <button
+                      key={sec}
+                      type="button"
+                      onClick={() => setTimerSeconds(sec)}
+                      className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                        timerSeconds === sec
+                          ? "bg-[#34302D] text-[#F7F3ED]"
+                          : "bg-[#E8DED0] text-[#34302D] hover:bg-[#B9AA98]/40"
+                      }`}
+                    >
+                      {sec === 0 ? "Off" : `${sec}s`}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-center gap-4">
+                  <button
+                    type="button"
+                    onClick={switchCamera}
+                    disabled={status !== "ready" || isRunning}
+                    aria-label="Switch camera"
+                    className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[#B59A70] bg-[#F1EADF] text-[#34302D] transition hover:bg-[#E8DED0] disabled:opacity-40"
+                  >
+                    <SwitchCamera className="h-5 w-5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={isRunning ? cancelCountdown : triggerCapture}
+                    disabled={status !== "ready" && !isRunning}
+                    className="rounded-full bg-[#34302D] px-8 py-3.5 text-sm font-medium text-[#F7F3ED] shadow-sm transition hover:bg-[#756453] disabled:opacity-40"
+                  >
+                    {isRunning
+                      ? "Cancel Timer"
+                      : `Capture Photo ${activeIndex + 1}`}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </>
+      )}
+
+      {sourceMode !== null && (
+        <div className="mx-auto mt-4 max-w-md space-y-4">
+          <div className="grid grid-cols-3 gap-2.5 pt-1">
+            {Array.from({ length: requiredCount }).map((_, idx) => {
+              const thumb = photos[idx];
+              const isSelected = idx === activeIndex;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    cancelCountdown();
+                    setActiveIndex(idx);
+                    setReviewingShot(
+                      sourceMode === "camera" ? Boolean(photos[idx]) : false
+                    );
+                  }}
+                  className={`relative aspect-[3/4] overflow-hidden rounded-xl border transition ${
+                    isSelected
+                      ? "border-[#34302D] ring-2 ring-[#34302D]"
+                      : "border-[#E8DED0]"
                   }`}
                 >
-                  {sec === 0 ? "Off" : `${sec}s`}
+                  {thumb ? (
+                    <img
+                      src={thumb}
+                      alt={`Slot ${idx + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-[#F1EADF] text-xs text-[#756453]">
+                      #{idx + 1}
+                    </div>
+                  )}
                 </button>
-              ))}
-            </div>
-
-            <div className="flex items-center justify-center gap-4">
-              <button
-                type="button"
-                onClick={switchCamera}
-                disabled={status !== "ready" || isRunning}
-                aria-label="Switch camera"
-                className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[#B59A70] bg-[#F1EADF] text-[#34302D] transition hover:bg-[#E8DED0] disabled:opacity-40"
-              >
-                <SwitchCamera className="h-5 w-5" />
-              </button>
-
-              <button
-                type="button"
-                onClick={isRunning ? cancelCountdown : triggerCapture}
-                disabled={status !== "ready" && !isRunning}
-                className="rounded-full bg-[#34302D] px-8 py-3.5 text-sm font-medium text-[#F7F3ED] shadow-sm transition hover:bg-[#756453] disabled:opacity-40"
-              >
-                {isRunning
-                  ? "Cancel Timer"
-                  : `Capture Photo ${activeIndex + 1}`}
-              </button>
-            </div>
-          </>
-        )}
-
-        <div className="grid grid-cols-3 gap-2.5 pt-2">
-          {Array.from({ length: requiredCount }).map((_, idx) => {
-            const thumb = photos[idx];
-            const isSelected = idx === activeIndex;
-            return (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => {
-                  cancelCountdown();
-                  setActiveIndex(idx);
-                  setReviewingShot(Boolean(photos[idx]));
-                }}
-                className={`relative aspect-[3/4] overflow-hidden rounded-xl border transition ${
-                  isSelected
-                    ? "border-[#34302D] ring-2 ring-[#34302D]"
-                    : "border-[#E8DED0]"
-                }`}
-              >
-                {thumb ? (
-                  <img
-                    src={thumb}
-                    alt={`Slot ${idx + 1}`}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-[#F1EADF] text-xs text-[#756453]">
-                    #{idx + 1}
-                  </div>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {capturedCount === requiredCount && (
-          <div className="pt-2 text-center">
-            <button
-              type="button"
-              onClick={onProceedToEditor}
-              className="inline-flex items-center gap-2 rounded-full bg-[#B59A70] px-6 py-3 text-xs font-semibold text-[#34302D] transition hover:opacity-90"
-            >
-              <span>Continue to Photo Editor</span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
+              );
+            })}
           </div>
-        )}
-      </div>
+
+          {capturedCount === requiredCount && (
+            <div className="pt-2 text-center">
+              <button
+                type="button"
+                onClick={onProceedToEditor}
+                className="inline-flex items-center gap-2 rounded-full bg-[#B59A70] px-6 py-3 text-xs font-semibold text-[#34302D] transition hover:opacity-90"
+              >
+                <span>Continue to Photo Editor</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

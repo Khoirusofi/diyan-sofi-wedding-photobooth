@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Download, ZoomIn, ZoomOut, RotateCcw, Camera } from "lucide-react";
+import { Download, Share2, ZoomIn, ZoomOut, RotateCcw, Camera } from "lucide-react";
 import {
   PHOTO_LAYOUTS,
   DESIGN_VARIATIONS,
@@ -19,7 +19,6 @@ export default function PhotoEditor({
   onChangeVariation,
   onUpdatePhotos,
   onRetakePhotos,
-  onExportComplete,
 }) {
   const canvasRef = useRef(null);
   const [activeTab, setActiveTab] = useState("filters");
@@ -48,6 +47,8 @@ export default function PhotoEditor({
 
   const [exportFormat, setExportFormat] = useState("png");
   const [isExporting, setIsExporting] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
   const [exportError, setExportError] = useState("");
 
   useEffect(() => {
@@ -55,17 +56,33 @@ export default function PhotoEditor({
   }, [variationId]);
 
   useEffect(() => {
-    if (!canvasRef.current) return;
-    renderWeddingComposition({
-      canvas: canvasRef.current,
-      layoutId,
-      variationId,
-      photos,
-      photoTransforms,
-      filterId,
-      adjustments,
-      composition,
-    }).catch(() => {});
+    let cancelled = false;
+
+    async function drawPreview() {
+      if (!canvasRef.current) return;
+      try {
+        await renderWeddingComposition({
+          canvas: canvasRef.current,
+          layoutId,
+          variationId,
+          photos,
+          photoTransforms,
+          filterId,
+          adjustments,
+          composition,
+        });
+      } catch {
+        // Ignore cancelled renders during fast state updates
+      }
+    }
+
+    if (!cancelled) {
+      drawPreview();
+    }
+
+    return () => {
+      cancelled = true;
+    };
   }, [
     layoutId,
     variationId,
@@ -92,61 +109,98 @@ export default function PhotoEditor({
 
   const handleReplacePhoto = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
+
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === "string") {
-        const next = [...photos];
-        next[selectedSlot] = reader.result;
-        onUpdatePhotos(next);
-      }
+      if (typeof reader.result !== "string") return;
+      const next = [...photos];
+      next[selectedSlot] = reader.result;
+      onUpdatePhotos(next);
     };
     reader.readAsDataURL(file);
   };
 
+  const buildRenderedAsset = async () => {
+    await renderWeddingComposition({
+      canvas: canvasRef.current,
+      layoutId,
+      variationId,
+      photos,
+      photoTransforms,
+      filterId,
+      adjustments,
+      composition,
+    });
+
+    const blob = await exportCanvasToBlob(canvasRef.current, exportFormat, 0.94);
+    const filename = buildExportFilename(exportFormat, 1);
+
+    return { blob, filename };
+  };
+
+  const triggerDownload = (blob, filename) => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+
   const handleExport = async () => {
-    if (!canvasRef.current || isExporting) return;
+    if (!canvasRef.current || isExporting || isSharing) return;
     setIsExporting(true);
     setExportError("");
+    setStatusMessage("");
 
     try {
-      await renderWeddingComposition({
-        canvas: canvasRef.current,
-        layoutId,
-        variationId,
-        photos,
-        photoTransforms,
-        filterId,
-        adjustments,
-        composition,
-      });
-
-      const blob = await exportCanvasToBlob(canvasRef.current, exportFormat, 0.94);
-      const dataUrl = canvasRef.current.toDataURL(
-        exportFormat === "jpg" ? "image/jpeg" : "image/png",
-        0.94
-      );
-      const filename = buildExportFilename(exportFormat, 1);
-
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-
-      onExportComplete({
-        blob,
-        dataUrl,
-        filename,
-        format: exportFormat,
-      });
+      const { blob, filename } = await buildRenderedAsset();
+      triggerDownload(blob, filename);
+      setStatusMessage(`Downloaded ${filename}`);
     } catch {
       setExportError("Could not export the image. Please try again.");
     } finally {
       setIsExporting(false);
+    }
+  };
+
+  const handleShare = async () => {
+    if (!canvasRef.current || isExporting || isSharing) return;
+    setIsSharing(true);
+    setExportError("");
+    setStatusMessage("");
+
+    try {
+      const { blob, filename } = await buildRenderedAsset();
+      const mimeType = exportFormat === "jpg" ? "image/jpeg" : "image/png";
+      const file = new File([blob], filename, { type: mimeType });
+
+      if (
+        typeof navigator !== "undefined" &&
+        typeof navigator.share === "function" &&
+        (!navigator.canShare || navigator.canShare({ files: [file] }))
+      ) {
+        await navigator.share({
+          files: [file],
+          title: filename,
+        });
+        setStatusMessage("Shared successfully.");
+      } else {
+        triggerDownload(blob, filename);
+        setStatusMessage(
+          `Direct share is unavailable here; downloaded ${filename} instead.`
+        );
+      }
+    } catch (err) {
+      if (err?.name !== "AbortError") {
+        setExportError("Could not share the image. Please try Download instead.");
+      }
+    } finally {
+      setIsSharing(false);
     }
   };
 
@@ -161,7 +215,7 @@ export default function PhotoEditor({
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#756453]">
-            Step 06 · Photo Editor (1080 × 1920)
+            Photo Editor (1080 × 1920)
           </p>
           <h1 className="font-editorial mt-1 text-2xl text-[#34302D] sm:text-3xl">
             Customize Your Composition
@@ -220,7 +274,9 @@ export default function PhotoEditor({
               <button
                 type="button"
                 onClick={() =>
-                  updateTransform({ zoom: Math.min(2.5, +(activeTransform.zoom + 0.15).toFixed(2)) })
+                  updateTransform({
+                    zoom: Math.min(2.5, +(activeTransform.zoom + 0.15).toFixed(2)),
+                  })
                 }
                 className="inline-flex items-center gap-1 rounded-full bg-[#F1EADF] px-3.5 py-1.5 text-xs font-medium text-[#34302D] hover:bg-[#E8DED0]"
               >
@@ -230,7 +286,9 @@ export default function PhotoEditor({
               <button
                 type="button"
                 onClick={() =>
-                  updateTransform({ zoom: Math.max(0.75, +(activeTransform.zoom - 0.15).toFixed(2)) })
+                  updateTransform({
+                    zoom: Math.max(0.75, +(activeTransform.zoom - 0.15).toFixed(2)),
+                  })
                 }
                 className="inline-flex items-center gap-1 rounded-full bg-[#F1EADF] px-3.5 py-1.5 text-xs font-medium text-[#34302D] hover:bg-[#E8DED0]"
               >
@@ -384,7 +442,7 @@ export default function PhotoEditor({
                 </div>
               </div>
 
-              <div>
+              {/* <div>
                 <p className="text-xs font-medium text-[#34302D]">Layout</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {PHOTO_LAYOUTS.map((l) => (
@@ -402,7 +460,7 @@ export default function PhotoEditor({
                     </button>
                   ))}
                 </div>
-              </div>
+              </div> */}
 
               <div>
                 <p className="text-xs font-medium text-[#34302D]">
@@ -471,43 +529,60 @@ export default function PhotoEditor({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E8DED0] bg-[#F1EADF] p-4">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-[#34302D]">Format:</span>
-              {["png", "jpg"].map((fmt) => (
+          <div className="space-y-2.5 rounded-2xl border border-[#E8DED0] bg-[#F1EADF] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium text-[#34302D]">Format:</span>
+                {["png", "jpg"].map((fmt) => (
+                  <button
+                    key={fmt}
+                    type="button"
+                    onClick={() => setExportFormat(fmt)}
+                    className={`rounded-full px-3.5 py-1 text-xs font-semibold uppercase ${
+                      exportFormat === fmt
+                        ? "bg-[#34302D] text-[#F7F3ED]"
+                        : "bg-[#F7F3ED] text-[#34302D]"
+                    }`}
+                  >
+                    {fmt}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
                 <button
-                  key={fmt}
                   type="button"
-                  onClick={() => setExportFormat(fmt)}
-                  className={`rounded-full px-3.5 py-1 text-xs font-semibold uppercase ${
-                    exportFormat === fmt
-                      ? "bg-[#34302D] text-[#F7F3ED]"
-                      : "bg-[#F7F3ED] text-[#34302D]"
-                  }`}
+                  onClick={handleShare}
+                  disabled={isExporting || isSharing}
+                  className="inline-flex items-center gap-2 rounded-full border border-[#34302D] bg-[#F7F3ED] px-5 py-3 text-sm font-medium text-[#34302D] transition hover:bg-[#E8DED0] disabled:opacity-50"
                 >
-                  {fmt}
+                  <Share2 className="h-4 w-4 text-[#756453]" />
+                  <span>{isSharing ? "Sharing…" : "Share"}</span>
                 </button>
-              ))}
+
+                <button
+                  type="button"
+                  onClick={handleExport}
+                  disabled={isExporting || isSharing}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#34302D] px-6 py-3 text-sm font-medium text-[#F7F3ED] transition hover:bg-[#756453] disabled:opacity-50"
+                >
+                  <Download className="h-4 w-4 text-[#B59A70]" />
+                  <span>
+                    {isExporting
+                      ? "Exporting…"
+                      : `Download ${exportFormat.toUpperCase()}`}
+                  </span>
+                </button>
+              </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleExport}
-              disabled={isExporting}
-              className="inline-flex items-center gap-2 rounded-full bg-[#34302D] px-6 py-3 text-sm font-medium text-[#F7F3ED] transition hover:bg-[#756453] disabled:opacity-50"
-            >
-              <Download className="h-4 w-4 text-[#B59A70]" />
-              <span>
-                {isExporting
-                  ? "Exporting…"
-                  : `Download ${exportFormat.toUpperCase()}`}
-              </span>
-            </button>
+            {statusMessage && (
+              <p className="text-xs font-medium text-[#34302D]">{statusMessage}</p>
+            )}
+            {exportError && (
+              <p className="text-xs font-medium text-[#756453]">{exportError}</p>
+            )}
           </div>
-
-          {exportError && (
-            <p className="text-xs font-medium text-[#756453]">{exportError}</p>
-          )}
         </div>
       </div>
     </div>
